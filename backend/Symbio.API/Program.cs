@@ -32,6 +32,8 @@ builder.Services.AddHttpClient<Symbio.Core.Repositories.IRecurringBillingService
 builder.Services.AddScoped<Symbio.Core.Repositories.IAccountingInvoicingService, Symbio.Infrastructure.PinchInvoicingService>();
 builder.Services.AddSingleton<Symbio.Core.Services.IPaymentSplitCalculator, Symbio.Core.Services.PaymentSplitCalculator>();
 builder.Services.AddSingleton<Symbio.Core.Services.IUsageMeteringEngine, Symbio.Core.Services.UsageMeteringEngine>();
+builder.Services.AddSingleton<Symbio.Core.Services.ITaxInvoiceComposer, Symbio.Core.Services.TaxInvoiceComposer>();
+builder.Services.AddSingleton<Symbio.Core.Repositories.ITaxInvoiceRenderer, Symbio.Infrastructure.PdfSharpTaxInvoiceRenderer>();
 builder.Services.AddScoped<PinchSignatureValidationFilter>();
 builder.Services.AddHostedService<MilestoneDebitWorker>();
 builder.Services.AddHostedService<RetainerBillingWorker>();

@@ -10,6 +10,16 @@ type RequestOptions = {
 };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options);
+  return (await response.json()) as T;
+}
+
+export async function apiDownload(path: string, options: RequestOptions = {}): Promise<Blob> {
+  const response = await send(path, options);
+  return response.blob();
+}
+
+async function send(path: string, options: RequestOptions): Promise<Response> {
   const token = options.token ?? localStorage.getItem('symbio_auth_token') ?? undefined;
 
   const headers: Record<string, string> = {
@@ -31,7 +41,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new Error(`Request failed: ${response.status}`);
   }
 
-  return (await response.json()) as T;
+  return response;
 }
 
 export { API_BASE_URL };

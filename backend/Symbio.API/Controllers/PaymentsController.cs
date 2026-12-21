@@ -20,15 +20,21 @@ public class PaymentsController : ControllerBase
     private readonly SymbioDbContext _dbContext;
     private readonly IPinchDebitService _pinchDebitService;
     private readonly IPaymentSplitCalculator _splitCalculator;
+    private readonly ITaxInvoiceComposer _taxInvoiceComposer;
+    private readonly ITaxInvoiceRenderer _taxInvoiceRenderer;
 
     public PaymentsController(
         SymbioDbContext dbContext,
         IPinchDebitService pinchDebitService,
-        IPaymentSplitCalculator splitCalculator)
+        IPaymentSplitCalculator splitCalculator,
+        ITaxInvoiceComposer taxInvoiceComposer,
+        ITaxInvoiceRenderer taxInvoiceRenderer)
     {
         _dbContext = dbContext;
         _pinchDebitService = pinchDebitService;
         _splitCalculator = splitCalculator;
+        _taxInvoiceComposer = taxInvoiceComposer;
+        _taxInvoiceRenderer = taxInvoiceRenderer;
     }
 
     public sealed record CapturePreApprovalRequest(
@@ -138,6 +144,90 @@ public class PaymentsController : ControllerBase
             invoices = results
         });
     }
+
+    [HttpGet("sme/invoices/{providerInvoiceId}/pdf")]
+    [Authorize(Roles = "SME")]
+    public async Task<IActionResult> DownloadSmeTaxInvoice(string providerInvoiceId)
+    {
+        var email = User.Identity?.Name;
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return Unauthorized();
+        }
+
+        var invoice = await _dbContext.AccountingInvoices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.ProviderInvoiceId == providerInvoiceId && item.ClientEmail == email);
+
+        if (invoice == null)
+        {
+            return NotFound(new { message = "Invoice not found." });
+        }
+
+        if (!IsSettledInvoiceStatus(invoice.Status))
+        {
+            return Conflict(new { message = $"A tax invoice is only available for settled milestones. Current status: {invoice.Status}." });
+        }
+
+        var agreement = await _dbContext.Agreements
+            .AsNoTracking()
+            .Where(item => item.ProjectId == invoice.ProjectId)
+            .OrderByDescending(item => item.MilestoneId == invoice.MilestoneId)
+            .ThenByDescending(item => item.UpdatedAtUtc)
+            .FirstOrDefaultAsync();
+
+        var recipientUser = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(item => item.Email == email);
+        User? supplierUser = null;
+        if (agreement?.ExpertUserId is int expertUserId)
+        {
+            supplierUser = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(item => item.Id == expertUserId);
+        }
+        else if (!string.IsNullOrWhiteSpace(agreement?.ExpertEmail))
+        {
+            supplierUser = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(item => item.Email == agreement.ExpertEmail);
+        }
+
+        TaxInvoiceDocument document;
+        try
+        {
+            // Matches the settlement ledger: the expert's supply is the contractor share; the platform fee is a separate supply.
+            var split = _splitCalculator.Calculate(invoice.TotalAmount);
+            document = _taxInvoiceComposer.Compose(new TaxInvoiceComposeRequest
+            {
+                InvoiceNumber = invoice.InvoiceNumber,
+                IssuedAtUtc = invoice.CreatedAtUtc,
+                ProjectId = invoice.ProjectId,
+                ProjectTitle = agreement?.ProjectTitle ?? string.Empty,
+                MilestoneId = invoice.MilestoneId,
+                Supplier = ToParty(supplierUser, agreement?.ExpertEmail),
+                Recipient = ToParty(recipientUser, email),
+                TotalIncludingGst = split.ContractorAmount,
+                PlatformFeeAmount = split.PlatformFeeAmount,
+                Currency = invoice.Currency,
+                Status = invoice.Status,
+                PaymentProvider = invoice.Provider,
+                PaymentReference = invoice.ProviderInvoiceId
+            });
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return Conflict(new { message = "Invoice total must be greater than zero to issue a tax invoice." });
+        }
+
+        var bytes = _taxInvoiceRenderer.Render(document);
+        return File(bytes, _taxInvoiceRenderer.ContentType, $"{document.InvoiceNumber}.pdf");
+    }
+
+    private static bool IsSettledInvoiceStatus(string status)
+        => status.Equals("Issued", StringComparison.OrdinalIgnoreCase)
+            || status.Equals("Paid", StringComparison.OrdinalIgnoreCase);
+
+    private static TaxInvoiceParty ToParty(User? user, string? fallbackEmail) => new()
+    {
+        Name = string.IsNullOrWhiteSpace(user?.CompanyName) ? user?.Email ?? fallbackEmail ?? string.Empty : user.CompanyName,
+        Email = user?.Email ?? fallbackEmail ?? string.Empty,
+        BusinessIdentifier = user?.BusinessIdentifier
+    };
 
     [HttpPost("pre-approvals")]
     [Authorize(Roles = "SME")]

@@ -30,6 +30,10 @@ updates:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+      # PDFsharp 6.5.0+ is relicensed AGPL-3.0-only; stay on the MIT 6.2.x line.
+      - dependency-name: "PDFsharp"
+        versions:
+          - ">= 6.5.0"
     open-pull-requests-limit: 0
     groups:
       nuget-security:
