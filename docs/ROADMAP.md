@@ -46,11 +46,12 @@ Open-source marketplace connecting regional SMEs with vetted local technical tal
 - **Planned:** review of the demo-grade areas listed under [known limitations](#mvp-delivery-status-and-known-limitations) above, then documentation baseline, hardened container image, image scanning, per-release SBOM and signed artefacts, regional pilot with local innovation hubs and universities, and supervised student and graduate cohorts using the Community edition as a learning platform (see the [Regional Ecosystem Vision](regional-ecosystem-vision.md)).
 - **Implemented:** structured expert availability (hours per week with an "available until" expiry); talent discovery can filter by minimum hours per week, and expired or unset availability is treated as unknown rather than current.
 - **Implemented (demo-grade):** structured regional matching for talent discovery: filter by postcode plus radius over a small built-in Australian location set, with free-text location search preserved. A licensed boundary dataset and region-polygon search remain planned.
+- **Implemented (demo-grade):** downloadable PDF tax invoices for settled milestones, issued for the expert's share of the milestone payment with supplier and recipient ABNs and GST at 10% of the GST-inclusive amount. The platform processing fee is noted as a separate supply. Without a supplier ABN a plain invoice without GST is issued. No bank account details are stored or printed. ABN checks are format-level only, GST registration is assumed rather than verified, and the output is not reviewed by an accountant.
 - **Planned (pilot candidates, hypotheses to test):**
   - Structured regional matching backed by a licensed boundary dataset (for example ABS), region-polygon search, and structured location on project scopes.
   - Lawyer-reviewed statement-of-work templates, including IP assignment and contractor terms (templates, not legal advice).
   - Credential evidence locker: experts attach insurance, licence or certification evidence with who verified it and when; the platform records status and references, not its own verification.
-  - Tax invoice generation from milestone payments, without storing bank account details.
+  - Accountant review of the tax invoice layout and GST-registration capture on supplier profiles.
 
 ## Horizon 2: Regulated-enterprise editions
 

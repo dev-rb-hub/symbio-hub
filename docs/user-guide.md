@@ -48,6 +48,7 @@ This guide gives a practical walkthrough of the main Symbio Hub demo flows for e
 - Agreement approval: Shared SME, Expert, and Admin flow for reviewing and recording milestone approvals before delivery begins.
 - Payment lifecycle demo: A focused view of the Pinch-backed milestone payment stages from approval through settlement.
 - Settlement closeout: A closeout screen that shows whether completion evidence is sufficient to settle a milestone.
+- Tax invoice download (demo-grade): SME dashboard invoices that are Issued or Paid offer a "Download tax invoice" PDF for the expert's share of the milestone payment, with supplier and recipient ABNs and the GST component. The platform processing fee is noted as a separate supply. If the supplier's ABN is not recorded, the PDF is a plain invoice without GST. Bank account details are never printed; only the tokenised payment reference is shown. Confirm tax invoice requirements with an accountant before relying on it.
 - Completion evidence matrix: Backend-supported evidence tracking for file hashes, git commits, and milestone readiness checks.
 - Runtime mode panels: Key SME payment screens display whether Pinch is running in Mock, Sandbox, or Live mode.
 - Admin Pinch diagnostics: The settings page includes a diagnostic summary plus terminal-style output for runtime-mode and sandbox verification checks.

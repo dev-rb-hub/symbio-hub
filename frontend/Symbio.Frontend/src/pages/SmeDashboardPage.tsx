@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { API_BASE_URL, apiRequest } from '../lib/apiClient';
+import { API_BASE_URL, apiDownload, apiRequest } from '../lib/apiClient';
 import { PinchRuntimeModePanel, PinchRuntimeModeView } from '../components/payments/PinchRuntimeModePanel';
 
 interface AccountingInvoiceView {
@@ -25,10 +25,14 @@ interface AccountingInvoiceFeed {
   invoices: AccountingInvoiceView[];
 }
 
+const isSettledInvoice = (status: string) => ['issued', 'paid'].includes(status.toLowerCase());
+
 export const SmeDashboardPage: React.FC = () => {
   const { session } = useAuth();
   const [invoices, setInvoices] = useState<AccountingInvoiceView[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [connection, setConnection] = useState<HubConnection | null>(null);
   const [runtimeMode, setRuntimeMode] = useState<PinchRuntimeModeView | null>(null);
   const [isRuntimeModeLoading, setIsRuntimeModeLoading] = useState(false);
@@ -37,6 +41,30 @@ export const SmeDashboardPage: React.FC = () => {
   const paidCount = useMemo(() => invoices.filter(item => item.invoiceStatus.toLowerCase() === 'paid').length, [invoices]);
   const pendingCount = useMemo(() => invoices.filter(item => item.invoiceStatus.toLowerCase() !== 'paid').length, [invoices]);
   const totalInvoiced = useMemo(() => invoices.reduce((sum, item) => sum + item.totalAmount, 0), [invoices]);
+
+  const downloadTaxInvoice = async (invoice: AccountingInvoiceView) => {
+    if (!session) {
+      return;
+    }
+
+    setDownloadingInvoiceId(invoice.providerInvoiceId);
+    setDownloadError(null);
+    try {
+      const blob = await apiDownload(`/api/payments/sme/invoices/${encodeURIComponent(invoice.providerInvoiceId)}/pdf`, {
+        token: session.token,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${invoice.invoiceNumber}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setDownloadError(`Could not download the tax invoice for ${invoice.invoiceNumber}.`);
+    } finally {
+      setDownloadingInvoiceId(null);
+    }
+  };
 
   useEffect(() => {
     if (!session) {
@@ -191,6 +219,7 @@ export const SmeDashboardPage: React.FC = () => {
 
       <section id="sme-invoices" className="symbio-anchor-target" style={{ marginTop: '1.5rem', display: 'grid', gap: '0.8rem' }}>
         <h2 style={{ margin: '0 0 0.35rem', color: '#0b4f7f' }}>Invoices</h2>
+        {downloadError && <div role="alert" style={{ color: '#a00' }}>{downloadError}</div>}
         {invoices.length === 0 && (
           <article style={{ background: '#fff', border: '1px solid #dde3ee', borderRadius: 12, padding: '1rem' }}>
             No accounting invoices synced yet.
@@ -217,6 +246,16 @@ export const SmeDashboardPage: React.FC = () => {
                 </span>
                 <span><strong>Payment:</strong> {item.paymentState}</span>
                 <span><strong>Milestone:</strong> {item.milestoneId}</span>
+                {isSettledInvoice(item.invoiceStatus) && (
+                  <button
+                    type="button"
+                    onClick={() => void downloadTaxInvoice(item)}
+                    disabled={downloadingInvoiceId === item.providerInvoiceId}
+                    style={{ marginLeft: 'auto', padding: '0.4rem 0.8rem', borderRadius: 10, border: '1px solid #cfd8e5', background: '#fff', color: '#0a3f66', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    {downloadingInvoiceId === item.providerInvoiceId ? 'Preparing PDF…' : 'Download tax invoice'}
+                  </button>
+                )}
               </div>
             </article>
           );

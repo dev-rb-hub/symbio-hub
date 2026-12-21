@@ -51,6 +51,7 @@ This quick guide lists key API and real-time endpoints used by the frontend and 
 	- `GET /api/payments/runtime-mode`
 	- `GET /api/payments/pinch/sandbox-verification`
 	- `GET /api/payments/sme/invoices`
+	- `GET /api/payments/sme/invoices/{providerInvoiceId}/pdf` (SME only, own invoices; returns `application/pdf`, `404` for other SMEs' invoices, `409` unless the invoice is Issued or Paid)
 	- `POST /api/payments/pre-approvals`
 	- `POST /api/payments/milestones/sign-off`
 	- `POST /api/retainers`
